@@ -230,6 +230,16 @@
         <input type="text" id="authPlate" placeholder="ABC1D23" style="text-transform:uppercase" />
         <label class="f" for="authPixKey">Sua chave Pix para receber do cliente</label>
         <input type="text" id="authPixKey" placeholder="Chave Pix do parceiro" autocomplete="off" />
+        <h3>Documentação</h3>
+        <label class="f" for="authCnh">CNH (número, só para moto ou carro)</label>
+        <input type="text" id="authCnh" inputmode="numeric" maxlength="14" placeholder="11 números da CNH" autocomplete="off" />
+        <label class="f" for="authCpf">CPF</label>
+        <input type="text" id="authCpf" inputmode="numeric" maxlength="14" placeholder="000.000.000-00" autocomplete="off" />
+        <label class="f" for="authIdentityDoc">Identidade (RG)</label>
+        <input type="text" id="authIdentityDoc" maxlength="25" placeholder="Número da identidade" autocomplete="off" />
+        <label class="f" for="authResidence">Local de residência</label>
+        <input type="text" id="authResidence" maxlength="240" placeholder="Rua, número, bairro e cidade" autocomplete="street-address" />
+        <p class="note">Sua documentação fica guardada no servidor e só o dono da RODAR vê. O passageiro não vê CNH, CPF, identidade nem seu endereço.</p>
         <p class="note">Você começa com 60 dias grátis. Depois, a mensalidade é paga ao dono no Pix e ele libera sua conta por 30 dias. Nesta etapa, para receber chamado, deixe a RODAR aberta e fique online: a notificação com o aplicativo fechado ainda não envia.</p>
       </div>
     </div>
@@ -237,8 +247,14 @@
     <input type="email" id="authEmail" autocomplete="email" placeholder="seuemail@exemplo.com" />
     <label class="f" for="authPassword">Senha</label>
     <input type="password" id="authPassword" autocomplete="current-password" placeholder="Sua senha" />
-    <p class="note" id="authPasswordHint" hidden>Crie uma senha com pelo menos 10 caracteres e guarde bem: ainda não há recuperação de senha por e-mail.</p>
+    <p class="note" id="authPasswordHint" hidden>Crie uma senha com pelo menos 10 caracteres. Ao terminar o cadastro, a RODAR mostra seu código de recuperação: guarde ele fora do celular para trocar a senha se esquecer.</p>
+    <div id="authRecoveryFields" hidden>
+      <label class="f" for="authRecoveryCode">Código de recuperação</label>
+      <input type="text" id="authRecoveryCode" maxlength="14" placeholder="XXXX-XXXX-XXXX" autocomplete="off" style="text-transform:uppercase" />
+      <p class="note">Digite seu e-mail, o código de recuperação que você guardou e a nova senha acima. Se você perdeu o código também, fale com o dono da RODAR para ele gerar uma senha temporária.</p>
+    </div>
     <button type="button" class="cta" id="authSubmit">Entrar</button>
+    <button type="button" class="btn wide" id="authForgotBtn">Esqueci minha senha</button>
     <button type="button" class="btn wide" id="authClose">Fechar</button>
     <p class="err" id="authErr"></p>
   </section>
@@ -402,6 +418,9 @@ var realtimePingTimer = null;
 var realtimeReconnectDelay = 2000;
 var reservePollTimer = null;
 var offerCountdownTimer = null;
+var callAudioContext = null;
+var callAlertTimer = null;
+var alertingOfferId = null;
 var authMode = "login";
 var authRole = "customer";
 var ownerData = null;
@@ -997,7 +1016,7 @@ function renderPartner(){
       (partnerOnline?"Você está online e pode receber chamado. Deixe a RODAR aberta nesta etapa.":"Você está offline e não recebe chamado.")+"</p>"+
     '<button type="button" class="cta" id="presenceBtn">'+(partnerOnline?"Ficar offline":"Ficar online e receber chamados")+"</button>"+
     '<p class="err" id="presenceErr"></p>'+
-    '<p class="note">Ao ficar online, sua localização é enviada ao servidor a cada 30 segundos para achar chamado perto de você. A notificação com o aplicativo fechado ainda não envia nesta etapa.</p>'+
+    '<p class="note">Ao ficar online, sua localização é enviada ao servidor a cada 30 segundos para achar chamado perto de você. Quando chegar chamado, a RODAR toca um som repetindo e vibra até você aceitar, recusar ou o tempo acabar — deixe o volume do celular ligado. A notificação com o aplicativo fechado ainda não envia nesta etapa.</p>'+
     "</div>"+
     '<h3>Meu veículo e Pix</h3>'+
     '<label class="f" for="pVehicle">Veículo</label><select id="pVehicle">'+
@@ -1010,7 +1029,19 @@ function renderPartner(){
     '<input type="text" id="pPlate" value="'+esc(prof.plate||"")+'" placeholder="ABC1D23" style="text-transform:uppercase" />'+
     '<label class="f" for="pPixKey">Sua chave Pix para receber do cliente</label>'+
     '<input type="text" id="pPixKey" value="'+esc(prof.pixKey||"")+'" placeholder="Chave Pix do parceiro" autocomplete="off" />'+
-    '<button type="button" class="btn primary wide" id="pSaveProfileBtn">Salvar veículo e Pix</button>'+
+    '<h3>Minha documentação</h3>'+
+    (prof.documentsComplete
+      ? '<p class="note">Documentação completa. Só o dono da RODAR vê estes dados.</p>'
+      : '<p class="note"><b>Complete sua documentação para ficar online:</b> CNH (moto ou carro), CPF, identidade e local de residência. Só o dono da RODAR vê estes dados.</p>')+
+    '<label class="f" for="pCnh">CNH (número, só para moto ou carro)</label>'+
+    '<input type="text" id="pCnh" inputmode="numeric" maxlength="14" value="'+esc(prof.cnh||"")+'" placeholder="11 números da CNH" autocomplete="off" />'+
+    '<label class="f" for="pCpf">CPF</label>'+
+    '<input type="text" id="pCpf" inputmode="numeric" maxlength="14" value="'+esc(prof.cpf||"")+'" placeholder="000.000.000-00" autocomplete="off" />'+
+    '<label class="f" for="pIdentityDoc">Identidade (RG)</label>'+
+    '<input type="text" id="pIdentityDoc" maxlength="25" value="'+esc(prof.identityDoc||"")+'" placeholder="Número da identidade" autocomplete="off" />'+
+    '<label class="f" for="pResidence">Local de residência</label>'+
+    '<input type="text" id="pResidence" maxlength="240" value="'+esc(prof.residenceAddress||"")+'" placeholder="Rua, número, bairro e cidade" autocomplete="street-address" />'+
+    '<button type="button" class="btn primary wide" id="pSaveProfileBtn">Salvar veículo, Pix e documentação</button>'+
     '<p class="err" id="pProfileErr"></p>';
   restoreFormState(box,preservedPartnerForm);
   $("presenceBtn").addEventListener("click",function(){
@@ -1033,11 +1064,15 @@ function renderPartner(){
       vehicleType:$("pVehicle").value,
       vehicleLabel:$("pVehicleLabel").value.trim(),
       plate:$("pPlate").value.trim().toUpperCase(),
-      pixKey:$("pPixKey").value.trim()
+      pixKey:$("pPixKey").value.trim(),
+      cnh:$("pCnh").value.trim(),
+      cpf:$("pCpf").value.trim(),
+      identityDoc:$("pIdentityDoc").value.trim(),
+      residenceAddress:$("pResidence").value.trim()
     }}).then(function(data){
       user.partner=data.partner;
       partnerFormDirty=false;
-      renderPartner(); toast("Veículo e Pix salvos no servidor. ✅");
+      renderPartner(); toast("Veículo, Pix e documentação salvos no servidor. ✅");
     }).catch(function(e){
       $("pProfileErr").textContent=e.message; btn.disabled=false;
     });
@@ -1054,10 +1089,15 @@ function sendPresence(){
   });
 }
 function goOnline(){
+  unlockCallSound();
   var err=$("presenceErr"); if(err) err.textContent="";
   var prof=partnerProfile();
   if(!prof || !prof.subscription || !prof.subscription.eligible){
     if(err) err.textContent="Sua mensalidade está vencida. Regularize com o dono para ficar online e receber chamados.";
+    return;
+  }
+  if(!prof.documentsComplete){
+    if(err) err.textContent="Complete sua documentação abaixo (CNH, CPF, identidade e local de residência), salve e só depois fique online.";
     return;
   }
   if(!navigator.geolocation){
@@ -1094,6 +1134,7 @@ function goOnline(){
   },{enableHighAccuracy:true,timeout:12000,maximumAge:30000});
 }
 function goOffline(announce){
+  stopOfferAlert();
   partnerOnline=false;
   clearInterval(presenceTimer); presenceTimer=null;
   if(presenceWatchId!=null && navigator.geolocation){
@@ -1170,17 +1211,73 @@ function requestCardHead(req){
     '<p class="meta">'+String(r.km).replace(".",",")+" km · cerca de "+r.min+" min"+
     (req.notes?"<br>"+esc(req.notes):"")+"</p>";
 }
+/* ---------- som e vibração do chamado ---------- */
+function unlockCallSound(){
+  try {
+    var AudioCtor=window.AudioContext || window.webkitAudioContext;
+    if(!AudioCtor) return;
+    if(!callAudioContext) callAudioContext=new AudioCtor();
+    if(callAudioContext.state==="suspended") callAudioContext.resume();
+  } catch(e) {}
+}
+function playCallTone(){
+  unlockCallSound();
+  if(navigator.vibrate) navigator.vibrate([260,110,260,110,420]);
+  if(!callAudioContext) return;
+  try {
+    var start=callAudioContext.currentTime+0.02;
+    [880,1175,880,1175].forEach(function(freq,index){
+      var osc=callAudioContext.createOscillator();
+      var gain=callAudioContext.createGain();
+      var at=start+index*0.22;
+      osc.type="sine";
+      osc.frequency.setValueAtTime(freq,at);
+      gain.gain.setValueAtTime(0.0001,at);
+      gain.gain.exponentialRampToValueAtTime(0.32,at+0.025);
+      gain.gain.exponentialRampToValueAtTime(0.0001,at+0.19);
+      osc.connect(gain);
+      gain.connect(callAudioContext.destination);
+      osc.start(at);
+      osc.stop(at+0.21);
+    });
+  } catch(e) {}
+}
+function stopOfferAlert(){
+  if(callAlertTimer) clearInterval(callAlertTimer);
+  callAlertTimer=null;
+  alertingOfferId=null;
+  if(navigator.vibrate) navigator.vibrate(0);
+}
+function startOfferAlert(offer){
+  if(!offer || !offer.id) return;
+  if(alertingOfferId===offer.id && callAlertTimer) return;
+  stopOfferAlert();
+  alertingOfferId=offer.id;
+  playCallTone();
+  callAlertTimer=setInterval(function(){
+    if(!currentOffer || currentOffer.id!==alertingOfferId || currentOffer.expiresAt<=Date.now()){
+      stopOfferAlert();
+      return;
+    }
+    playCallTone();
+  },1700);
+}
+document.addEventListener("pointerdown",function(){
+  if(user && user.role==="partner") unlockCallSound();
+});
 function renderCalls(){
   var box=$("callsList");
   updateBadge();
   clearInterval(offerCountdownTimer); offerCountdownTimer=null;
   if(!user || user.role!=="partner"){
+    stopOfferAlert();
     box.innerHTML='<p class="empty">Entre como parceiro e fique online para ver os chamados que o servidor mandar para você.</p>';
     $("partnerMapWrap").hidden=true;
     return;
   }
   var active=activePartnerRequest();
   if(active){
+    stopOfferAlert();
     var inicio=active.type==="ride"?"embarque":"coleta";
     var fim=active.type==="ride"?"destino":"entrega";
     var html='<div class="call">'+requestCardHead(active)+
@@ -1211,6 +1308,7 @@ function renderCalls(){
     return;
   }
   if(currentOffer && currentOffer.request){
+    startOfferAlert(currentOffer);
     var req=currentOffer.request;
     var secs=Math.max(0,Math.ceil((currentOffer.expiresAt-Date.now())/1000));
     box.innerHTML='<div class="call">'+requestCardHead(req)+
@@ -1225,12 +1323,13 @@ function renderCalls(){
     offerCountdownTimer=setInterval(function(){
       var left=Math.max(0,Math.ceil((currentOffer.expiresAt-Date.now())/1000));
       var el=$("offerCountdown"); if(el) el.textContent=left+"s";
-      if(left<=0){ clearInterval(offerCountdownTimer); refreshPartnerData(); }
+      if(left<=0){ clearInterval(offerCountdownTimer); stopOfferAlert(); refreshPartnerData(); }
     },500);
     box.querySelectorAll("[data-oact]").forEach(function(btn){
       btn.addEventListener("click",function(){
         var act=btn.dataset.oact;
         if(act==="route"){ drawPartnerMap(req); $("partnerMapWrap").scrollIntoView({behavior:"smooth",block:"center"}); return; }
+        stopOfferAlert();
         btn.disabled=true;
         api("/api/requests/"+encodeURIComponent(req.id)+"/"+act,{method:"POST",body:{}})
           .then(function(data){
@@ -1251,6 +1350,7 @@ function renderCalls(){
     });
     return;
   }
+  stopOfferAlert();
   $("partnerMapWrap").hidden=true;
   var prof=partnerProfile();
   if(prof && prof.subscription && !prof.subscription.eligible){
@@ -1355,9 +1455,10 @@ function renderOwner(){
   Promise.all([
     api("/api/owner/settings"),
     api("/api/owner/partners"),
-    api("/api/owner/dashboard")
+    api("/api/owner/dashboard"),
+    api("/api/owner/users")
   ]).then(function(results){
-    ownerData={settings:results[0].settings,partners:results[1].partners||[],dashboard:results[2].dashboard||{}};
+    ownerData={settings:results[0].settings,partners:results[1].partners||[],dashboard:results[2].dashboard||{},users:results[3].users||[]};
     applySettings(ownerData.settings);
     var st=ownerData.settings, t=st.tariffs, d=ownerData.dashboard;
     var html=
@@ -1400,9 +1501,22 @@ function renderOwner(){
         (partner.vehicleLabel?" · "+esc(partner.vehicleLabel):"")+
         (partner.plate?" · placa "+esc(partner.plate):"")+
         (partner.city?" · "+esc(partner.city):"")+
+        '<br><b>Documentação:</b> '+(partner.documentsComplete?"completa":"incompleta")+
+        (partner.cnh?'<br>CNH: '+esc(partner.cnh):"")+
+        (partner.cpf?'<br>CPF: '+esc(partner.cpf):"")+
+        (partner.identityDoc?'<br>Identidade: '+esc(partner.identityDoc):"")+
+        (partner.residenceAddress?'<br>Residência: '+esc(partner.residenceAddress):"")+
         '<br>'+esc(state)+(partner.online?" · online agora":"")+'</div></div>'+
         '<span class="tag">'+(sub.eligible?"Liberado":"Bloqueado")+'</span></div>'+
         '<button type="button" class="btn ok wide" data-activate="'+esc(partner.id)+'">Conferi o Pix: liberar 30 dias</button></div>';
+    }).join("");
+    html+='<h3>Usuários e recuperação de senha</h3>'+
+      '<p class="sub">Se um passageiro ou parceiro esquecer a senha e perder o código de recuperação, gere uma senha temporária aqui e envie para a pessoa pelo WhatsApp. A senha antiga para de valer na hora.</p>';
+    html+=ownerData.users.filter(function(item){ return item.id!==user.id; }).map(function(item){
+      return '<div class="owner-partner"><div class="top"><div><b>'+esc(item.name)+'</b>'+
+        '<div class="meta">'+esc(item.email)+(item.phone?" · "+esc(item.phone):"")+
+        '<br>'+esc(roleLabel(item.role))+(item.city?" · "+esc(item.city):"")+'</div></div></div>'+
+        '<button type="button" class="btn wide" data-reset-user="'+esc(item.id)+'" data-reset-name="'+esc(item.name)+'">Gerar senha temporária</button></div>';
     }).join("");
     if(ownerFormDirty) preservedOwnerForm=captureFormState(panel);
     panel.innerHTML=html;
@@ -1443,6 +1557,20 @@ function renderOwner(){
         });
       });
     });
+    panel.querySelectorAll("[data-reset-user]").forEach(function(btn){
+      btn.addEventListener("click",function(){
+        if(!window.confirm("Gerar uma senha temporária para "+btn.dataset.resetName+"? A senha atual dessa pessoa para de valer.")) return;
+        btn.disabled=true;
+        api("/api/owner/users/"+encodeURIComponent(btn.dataset.resetUser)+"/reset-password",{method:"POST",body:{}})
+          .then(function(data){
+            window.prompt("Envie esta senha temporária para "+btn.dataset.resetName+" e peça para trocar ao entrar. Toque e segure para copiar:",data.temporaryPassword);
+            window.prompt("Este é o novo código de recuperação dessa pessoa. Envie junto e peça para guardar fora do celular:",data.recoveryCode);
+            btn.disabled=false;
+          }).catch(function(e){
+            $("ownerErr").textContent=e.message; btn.disabled=false;
+          });
+      });
+    });
   }).catch(function(e){
     panel.innerHTML='<p class="empty">'+esc(e.message)+'</p>';
   });
@@ -1469,8 +1597,27 @@ function renderAccount(){
   } else {
     box.innerHTML='<div class="account-row"><div class="who">Olá, <b>'+esc(user.name)+'</b> · '+roleLabel(user.role)+
       '<br><span class="meta">'+esc(user.email)+'</span></div>'+
-      '<div class="account-actions"><button type="button" class="btn" id="accountLogoutBtn">Sair</button></div></div>';
+      '<div class="account-actions"><button type="button" class="btn" id="accountChangePasswordBtn">Trocar senha</button>'+
+      '<button type="button" class="btn" id="accountRecoveryBtn">Código de recuperação</button>'+
+      '<button type="button" class="btn" id="accountLogoutBtn">Sair</button></div></div>';
     $("accountLogoutBtn").addEventListener("click",function(){ logout(false); });
+    $("accountChangePasswordBtn").addEventListener("click",function(){
+      var current=window.prompt("Digite sua senha atual:");
+      if(!current) return;
+      var next=window.prompt("Digite a nova senha, com pelo menos 10 caracteres:");
+      if(!next) return;
+      if(next.length<10){ toast("A nova senha precisa ter pelo menos 10 caracteres."); return; }
+      api("/api/auth/change-password",{method:"POST",body:{currentPassword:current,newPassword:next}})
+        .then(function(){ toast("Senha trocada. ✅"); })
+        .catch(function(e){ toast(e.message); });
+    });
+    $("accountRecoveryBtn").addEventListener("click",function(){
+      var current=window.prompt("Digite sua senha atual para gerar um novo código de recuperação. O código antigo deixa de valer:");
+      if(!current) return;
+      api("/api/auth/recovery-code",{method:"POST",body:{currentPassword:current}})
+        .then(function(data){ showRecoveryCode(data.recoveryCode); })
+        .catch(function(e){ toast(e.message); });
+    });
   }
   if(user && user.role==="customer"){
     $("clientName").value=user.name;
@@ -1493,14 +1640,20 @@ function setAuthMode(modeAuth,role){
   $("registerFields").hidden=authMode!=="register";
   $("authPartnerFields").hidden=authRole!=="partner";
   $("authPasswordHint").hidden=authMode!=="register";
-  $("authPassword").autocomplete=authMode==="register" ? "new-password" : "current-password";
-  $("authTitle").textContent=authMode==="register" ? "Criar conta na RODAR" : "Entrar na RODAR";
+  $("authRecoveryFields").hidden=authMode!=="reset";
+  $("authForgotBtn").hidden=authMode==="reset";
+  $("authPassword").autocomplete=authMode==="login" ? "current-password" : "new-password";
+  $("authPassword").placeholder=authMode==="reset" ? "Sua nova senha" : "Sua senha";
+  $("authTitle").textContent=authMode==="register" ? "Criar conta na RODAR"
+    : authMode==="reset" ? "Recuperar senha" : "Entrar na RODAR";
   $("authSub").textContent=authMode==="register"
     ? "Sua conta fica guardada no servidor e funciona em outro celular."
-    : "Use seu e-mail e senha. A mesma conta funciona em outro celular.";
+    : authMode==="reset"
+      ? "Use o código de recuperação que você guardou no cadastro."
+      : "Use seu e-mail e senha. A mesma conta funciona em outro celular.";
   $("authSubmit").textContent=authMode==="register"
     ? (authRole==="partner" ? "Criar conta de parceiro" : "Criar conta")
-    : "Entrar";
+    : authMode==="reset" ? "Trocar senha" : "Entrar";
   $("authErr").textContent="";
 }
 function openAuth(modeAuth,role){
@@ -1512,6 +1665,11 @@ function openAuth(modeAuth,role){
     if(target) target.focus({preventScroll:true});
   },350);
 }
+function showRecoveryCode(code){
+  if(!code) return;
+  window.prompt("Guarde seu código de recuperação fora do celular. Ele serve para trocar a senha se você esquecer. Toque e segure para copiar:",code);
+}
+$("authForgotBtn").addEventListener("click",function(){ setAuthMode("reset"); $("authEmail").focus({preventScroll:true}); });
 $("authLoginMode").addEventListener("click",function(){ setAuthMode("login"); });
 $("authRegisterMode").addEventListener("click",function(){ setAuthMode("register"); });
 $("roleCustomer").addEventListener("click",function(){ setAuthMode("register","customer"); });
@@ -1525,6 +1683,10 @@ $("authSubmit").addEventListener("click",function(){
   var path,body;
   if(authMode==="login"){
     path="/api/auth/login"; body={email:email,password:password};
+  } else if(authMode==="reset"){
+    if(password.length<10){ err.textContent="Crie uma nova senha com pelo menos 10 caracteres."; return; }
+    path="/api/auth/reset-password";
+    body={email:email,recoveryCode:$("authRecoveryCode").value.trim(),newPassword:password};
   } else {
     if(password.length<10){ err.textContent="Crie uma senha com pelo menos 10 caracteres."; return; }
     path="/api/auth/register";
@@ -1539,15 +1701,27 @@ $("authSubmit").addEventListener("click",function(){
       body.vehicleLabel=$("authVehicleLabel").value.trim();
       body.plate=$("authPlate").value.trim().toUpperCase();
       body.pixKey=$("authPixKey").value.trim();
+      body.cnh=$("authCnh").value.trim();
+      body.cpf=$("authCpf").value.trim();
+      body.identityDoc=$("authIdentityDoc").value.trim();
+      body.residenceAddress=$("authResidence").value.trim();
     }
   }
   var btn=$("authSubmit"); btn.disabled=true; btn.textContent="Aguarde…";
   api(path,{method:"POST",body:body,noAuth:true}).then(function(data){
+    $("authPassword").value="";
+    if(authMode==="reset"){
+      $("authRecoveryCode").value="";
+      setAuthMode("login");
+      toast("Senha trocada! Entre com a nova senha. ✅");
+      showRecoveryCode(data.recoveryCode);
+      return;
+    }
     saveToken(data.token);
     user=data.user;
-    $("authPassword").value="";
     $("authCard").hidden=true;
     afterLogin(authMode==="register");
+    if(data.recoveryCode) showRecoveryCode(data.recoveryCode);
   }).catch(function(e){
     err.textContent=e.message;
   }).then(function(){
