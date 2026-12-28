@@ -405,6 +405,7 @@ var offerCountdownTimer = null;
 var authMode = "login";
 var authRole = "customer";
 var ownerData = null;
+var ownerPayment = null;
 var refreshing = false;
 
 function saveToken(v){
@@ -934,6 +935,15 @@ function renderPartner(){
   var prof=partnerProfile() || {};
   var eligible=prof.subscription && prof.subscription.eligible;
   var veh=vehicleKey(prof.vehicleType||"motorcycle");
+  var paymentHtml="";
+  if(ownerPayment && ownerPayment.ownerPixKey){
+    paymentHtml='<div class="summary"><b>Mensalidade da RODAR: '+BRL(cfg.fee)+'/mês</b><br>'+
+      'Chave Pix do dono:<br><span style="word-break:break-all">'+esc(ownerPayment.ownerPixKey)+'</span>'+
+      (ownerPayment.ownerContact?'<br>Envie o comprovante para: <b>'+esc(ownerPayment.ownerContact)+'</b>':'')+
+      '<button type="button" class="btn primary wide" id="copyOwnerPixBtn" style="margin-top:10px">Copiar chave Pix do dono</button></div>';
+  } else if(ownerPayment){
+    paymentHtml='<p class="note">A chave Pix do dono para pagar a mensalidade ainda não foi preenchida. Fale com o dono quando seu período estiver acabando.</p>';
+  }
   box.innerHTML =
     '<div class="call"><div class="top"><div><b style="font-size:18px">'+esc(user.name)+"</b>"+
     '<div class="meta">'+VEHICLES[veh].icone+" "+VEHICLES[veh].nome+
@@ -941,7 +951,7 @@ function renderPartner(){
       (prof.plate?" · placa "+esc(prof.plate):"")+
       (user.city?" · "+esc(user.city):"")+"<br>"+esc(user.phone||"")+" · "+esc(user.email)+"</div></div>"+
     '<span class="tag">'+(eligible?"Liberado":"Bloqueado")+"</span></div>"+
-    '<p class="statusline">'+esc(subscriptionText())+"</p>"+
+    '<p class="statusline">'+esc(subscriptionText())+"</p>"+paymentHtml+
     '<p class="statusline"><span class="online-dot'+(partnerOnline?" on":"")+'"></span>'+
       (partnerOnline?"Você está online e pode receber chamado. Deixe a RODAR aberta nesta etapa.":"Você está offline e não recebe chamado.")+"</p>"+
     '<button type="button" class="cta" id="presenceBtn">'+(partnerOnline?"Ficar offline":"Ficar online e receber chamados")+"</button>"+
@@ -964,6 +974,16 @@ function renderPartner(){
   $("presenceBtn").addEventListener("click",function(){
     if(partnerOnline) goOffline(true);
     else goOnline();
+  });
+  var copyOwnerPixBtn=$("copyOwnerPixBtn");
+  if(copyOwnerPixBtn) copyOwnerPixBtn.addEventListener("click",function(){
+    var key=ownerPayment && ownerPayment.ownerPixKey;
+    if(!key) return;
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(key).then(function(){ toast("Chave Pix do dono copiada. ✅"); });
+    } else {
+      window.prompt("Copie a chave Pix do dono:",key);
+    }
   });
   $("pSaveProfileBtn").addEventListener("click",function(){
     var btn=$("pSaveProfileBtn"); btn.disabled=true;
@@ -1311,6 +1331,12 @@ function renderOwner(){
       '<h3>Parceiro</h3><div class="cfggrid">'+
       '<div><label class="f" for="cfgFee">Mensalidade (R$)</label><input type="number" id="cfgFee" step="1" min="0" inputmode="decimal" value="'+(st.monthlyFeeCents/100)+'"></div>'+
       '<div><label class="f" for="cfgTrial">Dias grátis iniciais</label><input type="number" id="cfgTrial" step="1" min="0" inputmode="numeric" value="'+st.trialDays+'"></div></div>'+
+      '<h3>Receber a mensalidade</h3>'+
+      '<label class="f" for="cfgOwnerPix">Minha chave Pix</label>'+
+      '<input type="text" id="cfgOwnerPix" value="'+esc(st.ownerPixKey||"")+'" placeholder="Cole sua chave Pix aleatória" autocomplete="off" />'+
+      '<label class="f" for="cfgOwnerContact">Meu contato para receber o comprovante</label>'+
+      '<input type="text" id="cfgOwnerContact" value="'+esc(st.ownerContact||"")+'" placeholder="Ex.: seu WhatsApp com DDD" autocomplete="off" />'+
+      '<p class="note">A chave e o contato aparecem só para parceiro logado, na aba Parceiros, para ele pagar a mensalidade e enviar o comprovante. Passageiro não vê.</p>'+
       '<button type="button" class="btn ok wide" id="cfgSaveBtn">Salvar valores no servidor</button>'+
       '<p class="err" id="ownerErr"></p>'+
       '<p class="note">Salvou, valeu na hora para novos chamados e novas contas de parceiro. Chamado já criado mantém o preço que o cliente viu.</p>'+
@@ -1338,6 +1364,8 @@ function renderOwner(){
       api("/api/owner/settings",{method:"PATCH",body:{
         monthlyFeeCents:centsFromInput("cfgFee",st.monthlyFeeCents),
         trialDays:Math.max(0,Math.round(parseFloat($("cfgTrial").value)||0)),
+        ownerPixKey:$("cfgOwnerPix").value.trim(),
+        ownerContact:$("cfgOwnerContact").value.trim(),
         tariffs:{
           bicycle:{baseCents:centsFromInput("cfgBikeBase",t.bicycle.baseCents),perKmCents:centsFromInput("cfgBikeKm",t.bicycle.perKmCents)},
           motorcycle:{baseCents:centsFromInput("cfgMotoBase",t.motorcycle.baseCents),perKmCents:centsFromInput("cfgMotoKm",t.motorcycle.perKmCents)},
@@ -1503,7 +1531,7 @@ function logout(openLoginAfter){
   var finish=function(){
     closeRealtime();
     saveToken("");
-    user=null; myRequests=[]; currentOffer=null; ownerData=null;
+    user=null; myRequests=[]; currentOffer=null; ownerData=null; ownerPayment=null;
     renderAccount(); renderPartner(); renderCalls(); renderActive(); renderHistory(); updateBadge(); drawMainMap();
     showTab("pedir");
     if(openLoginAfter) openAuth("login","customer");
@@ -1537,12 +1565,14 @@ function refreshPartnerData(){
   if(!user || user.role!=="partner") return Promise.resolve();
   return Promise.all([
     api("/api/partner/offers/current"),
-    api("/api/requests/mine")
+    api("/api/requests/mine"),
+    api("/api/partner/payment-info")
   ]).then(function(results){
     currentOffer=results[0].offer||null;
     myRequests=results[1].requests||[];
+    ownerPayment=results[2].payment||null;
     if(activePartnerRequest()) currentOffer=null;
-    renderCalls(); renderHistory(); updateBadge();
+    renderPartner(); renderCalls(); renderHistory(); updateBadge();
   }).catch(function(e){
     if(e.status===401) handleSessionExpired();
   });
@@ -1568,7 +1598,7 @@ function refreshAll(){
 function handleSessionExpired(){
   closeRealtime();
   saveToken("");
-  user=null; myRequests=[]; currentOffer=null; partnerOnline=false;
+  user=null; myRequests=[]; currentOffer=null; ownerPayment=null; partnerOnline=false;
   renderAccount(); renderPartner(); renderCalls(); renderActive(); renderHistory(); updateBadge();
   toast("Sua sessão acabou. Entre de novo.");
 }
