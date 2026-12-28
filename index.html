@@ -406,6 +406,8 @@ var authMode = "login";
 var authRole = "customer";
 var ownerData = null;
 var ownerPayment = null;
+var ownerFormDirty = false;
+var partnerFormDirty = false;
 var refreshing = false;
 
 function saveToken(v){
@@ -903,6 +905,44 @@ function renderActive(){
   });
 }
 
+/* ---------- formulários: atualização automática não apaga o que está sendo digitado ---------- */
+function captureFormState(container){
+  if(!container) return null;
+  var values={}, focusedId=null, selectionStart=null, selectionEnd=null;
+  container.querySelectorAll("input, select, textarea").forEach(function(field){
+    if(field.id) values[field.id]=field.value;
+    if(document.activeElement===field){
+      focusedId=field.id||null;
+      try { selectionStart=field.selectionStart; selectionEnd=field.selectionEnd; } catch(e) {}
+    }
+  });
+  return {values:values,focusedId:focusedId,selectionStart:selectionStart,selectionEnd:selectionEnd};
+}
+function restoreFormState(container,state){
+  if(!container || !state) return;
+  Object.keys(state.values).forEach(function(id){
+    var field=document.getElementById(id);
+    if(field && container.contains(field)) field.value=state.values[id];
+  });
+  if(state.focusedId){
+    var focused=document.getElementById(state.focusedId);
+    if(focused && container.contains(focused)){
+      focused.focus({preventScroll:true});
+      try {
+        if(state.selectionStart!=null) focused.setSelectionRange(state.selectionStart,state.selectionEnd);
+      } catch(e) {}
+    }
+  }
+}
+document.addEventListener("input",function(event){
+  if(event.target.closest && event.target.closest("#ownerPanel")) ownerFormDirty=true;
+  if(event.target.closest && event.target.closest("#partnerArea")) partnerFormDirty=true;
+});
+document.addEventListener("change",function(event){
+  if(event.target.closest && event.target.closest("#ownerPanel")) ownerFormDirty=true;
+  if(event.target.closest && event.target.closest("#partnerArea")) partnerFormDirty=true;
+});
+
 /* ---------- parceiro ---------- */
 function partnerProfile(){ return user && user.partner ? user.partner : null; }
 function subscriptionText(){
@@ -918,6 +958,7 @@ function renderPartner(){
   $("trialInfo").textContent = cfg.trialDays+" dias grátis";
   $("feeInfo").textContent = BRL(cfg.fee)+"/mês";
   var box=$("partnerArea");
+  var preservedPartnerForm=partnerFormDirty ? captureFormState(box) : null;
   if(!user){
     box.innerHTML='<p class="empty">Entre com sua conta de parceiro ou crie uma para receber chamados de verdade, de outro celular.</p>'+
       '<button type="button" class="cta" id="partnerLoginBtn">Entrar como parceiro</button>'+
@@ -971,6 +1012,7 @@ function renderPartner(){
     '<input type="text" id="pPixKey" value="'+esc(prof.pixKey||"")+'" placeholder="Chave Pix do parceiro" autocomplete="off" />'+
     '<button type="button" class="btn primary wide" id="pSaveProfileBtn">Salvar veículo e Pix</button>'+
     '<p class="err" id="pProfileErr"></p>';
+  restoreFormState(box,preservedPartnerForm);
   $("presenceBtn").addEventListener("click",function(){
     if(partnerOnline) goOffline(true);
     else goOnline();
@@ -994,6 +1036,7 @@ function renderPartner(){
       pixKey:$("pPixKey").value.trim()
     }}).then(function(data){
       user.partner=data.partner;
+      partnerFormDirty=false;
       renderPartner(); toast("Veículo e Pix salvos no servidor. ✅");
     }).catch(function(e){
       $("pProfileErr").textContent=e.message; btn.disabled=false;
@@ -1305,7 +1348,10 @@ function renderOwner(){
     panel.innerHTML='<p class="empty">Esta área só abre para a conta de dono reconhecida pelo servidor.</p>';
     return;
   }
-  panel.innerHTML='<p class="empty">Carregando parceiros e valores do servidor…</p>';
+  var preservedOwnerForm=ownerFormDirty ? captureFormState(panel) : null;
+  if(!panel.querySelector("input")){
+    panel.innerHTML='<p class="empty">Carregando parceiros e valores do servidor…</p>';
+  }
   Promise.all([
     api("/api/owner/settings"),
     api("/api/owner/partners"),
@@ -1335,7 +1381,7 @@ function renderOwner(){
       '<label class="f" for="cfgOwnerPix">Minha chave Pix</label>'+
       '<input type="text" id="cfgOwnerPix" value="'+esc(st.ownerPixKey||"")+'" placeholder="Cole sua chave Pix aleatória" autocomplete="off" />'+
       '<label class="f" for="cfgOwnerContact">Meu contato para receber o comprovante</label>'+
-      '<input type="text" id="cfgOwnerContact" value="'+esc(st.ownerContact||"")+'" placeholder="Ex.: seu WhatsApp com DDD" autocomplete="off" />'+
+      '<input type="tel" id="cfgOwnerContact" value="'+esc(st.ownerContact||"")+'" placeholder="Ex.: seu WhatsApp com DDD" autocomplete="tel" inputmode="tel" />'+
       '<p class="note">A chave e o contato aparecem só para parceiro logado, na aba Parceiros, para ele pagar a mensalidade e enviar o comprovante. Passageiro não vê.</p>'+
       '<button type="button" class="btn ok wide" id="cfgSaveBtn">Salvar valores no servidor</button>'+
       '<p class="err" id="ownerErr"></p>'+
@@ -1358,7 +1404,9 @@ function renderOwner(){
         '<span class="tag">'+(sub.eligible?"Liberado":"Bloqueado")+'</span></div>'+
         '<button type="button" class="btn ok wide" data-activate="'+esc(partner.id)+'">Conferi o Pix: liberar 30 dias</button></div>';
     }).join("");
+    if(ownerFormDirty) preservedOwnerForm=captureFormState(panel);
     panel.innerHTML=html;
+    restoreFormState(panel,preservedOwnerForm);
     $("cfgSaveBtn").addEventListener("click",function(){
       var btn=$("cfgSaveBtn"); btn.disabled=true;
       api("/api/owner/settings",{method:"PATCH",body:{
@@ -1372,6 +1420,7 @@ function renderOwner(){
           car:{baseCents:centsFromInput("cfgCarBase",t.car.baseCents),perKmCents:centsFromInput("cfgCarKm",t.car.perKmCents)}
         }
       }}).then(function(data){
+        ownerFormDirty=false;
         applySettings(data.settings);
         renderVehicles(); renderSummary(); renderPartner();
         toast("Valores salvos no servidor e valendo na hora. ✅");
