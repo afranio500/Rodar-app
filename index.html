@@ -217,27 +217,49 @@
         <option>Belém</option><option>Ananindeua</option><option>Mosqueiro</option>
         <option>Icoaraci</option><option>Outeiro</option><option>Castanhal</option>
       </select>
+      <h3>Sua foto (obrigatória)</h3>
+      <label class="f" for="authPhoto">Foto — passageiro e parceiro, todas as categorias</label>
+      <input type="file" id="authPhoto" accept="image/*" />
+      <img id="authPhotoPreview" alt="Sua foto" hidden style="width:96px;height:96px;object-fit:cover;border-radius:50%;margin-top:8px" />
+      <p class="note">A foto é obrigatória para passageiro/cliente e para parceiro de bicicleta, moto, carro, van e caminhão. Passageiro e parceiro veem a foto um do outro quando o chamado é aceito.</p>
       <div id="authPartnerFields" hidden>
         <label class="f" for="authVehicleType">Seu veículo</label>
         <select id="authVehicleType">
           <option value="motorcycle">Moto</option>
           <option value="car">Carro</option>
           <option value="bicycle">Bicicleta (só entregas)</option>
+          <option value="van">Van (frete)</option>
+          <option value="truck">Caminhão (frete)</option>
         </select>
         <label class="f" for="authVehicleLabel">Modelo do veículo</label>
         <input type="text" id="authVehicleLabel" placeholder="Ex.: Honda Biz vermelha" />
-        <label class="f" for="authPlate">Placa (moto ou carro)</label>
+        <label class="f" for="authPlate">Placa (moto, carro, van ou caminhão)</label>
         <input type="text" id="authPlate" placeholder="ABC1D23" style="text-transform:uppercase" />
-        <label class="f" for="authPixKey">Sua chave Pix para receber do cliente</label>
+        <label class="f" for="authPixKey">Sua chave Pix para receber o pagamento do cliente</label>
         <input type="text" id="authPixKey" placeholder="Chave Pix do parceiro" autocomplete="off" />
+        <h3>Seu preço do frete (van ou caminhão)</h3>
+        <p class="note">Só para van e caminhão: você estipula o preço. O cliente vê o valor final quando você aceitar.</p>
+        <label class="f" for="authFreightBase">Valor base do frete (R$)</label>
+        <input type="number" id="authFreightBase" step="1" min="0" inputmode="decimal" placeholder="Ex.: 80" />
+        <label class="f" for="authFreightKm">Valor por km do frete (R$)</label>
+        <input type="number" id="authFreightKm" step="0.10" min="0" inputmode="decimal" placeholder="Ex.: 4,50" />
         <h3>Documentação</h3>
-        <label class="f" for="authCnh">CNH (número, só para moto ou carro)</label>
+        <label class="f" for="authCnh">CNH (número; obrigatória para moto, carro, van e caminhão)</label>
         <input type="text" id="authCnh" inputmode="numeric" maxlength="14" placeholder="11 números da CNH" autocomplete="off" />
+        <label class="f" for="authCnhCategory">Categoria da CNH</label>
+        <select id="authCnhCategory">
+          <option value="">Escolha a categoria</option>
+          <option value="A">A (moto)</option><option value="B">B (carro/van)</option>
+          <option value="C">C (caminhão)</option><option value="D">D (van/caminhão)</option>
+          <option value="E">E (caminhão)</option><option value="AB">AB</option>
+          <option value="AC">AC</option><option value="AD">AD</option><option value="AE">AE</option>
+        </select>
+        <p class="note">Van exige CNH B, C, D ou E. Caminhão exige CNH C, D ou E.</p>
         <label class="f" for="authCpf">CPF</label>
         <input type="text" id="authCpf" inputmode="numeric" maxlength="14" placeholder="000.000.000-00" autocomplete="off" />
         <label class="f" for="authIdentityDoc">Identidade (RG)</label>
         <input type="text" id="authIdentityDoc" maxlength="25" placeholder="Número da identidade" autocomplete="off" />
-        <label class="f" for="authResidence">Local de residência</label>
+        <label class="f" for="authResidence">Comprovante de residência (rua, número, bairro e cidade)</label>
         <input type="text" id="authResidence" maxlength="240" placeholder="Rua, número, bairro e cidade" autocomplete="street-address" />
         <p class="note">Sua documentação fica guardada no servidor e só o dono da RODAR vê. O passageiro não vê CNH, CPF, identidade nem seu endereço.</p>
         <p class="note">Você começa com 60 dias grátis. Depois, a mensalidade é paga ao dono no Pix e ele libera sua conta por 30 dias. Nesta etapa, para receber chamado, deixe a RODAR aberta e fique online: a notificação com o aplicativo fechado ainda não envia.</p>
@@ -314,9 +336,10 @@
 
           <label class="f">Pagamento ao parceiro</label>
           <div class="pay" role="group" aria-label="Forma de pagamento">
-            <button type="button" id="payPix" class="on">Pix</button>
-            <button type="button" id="payCash">Dinheiro</button>
+            <button type="button" id="payPix" class="on">Pix antes ou depois</button>
+            <button type="button" id="payCash">Dinheiro antes ou depois</button>
           </div>
+          <p class="note" id="paymentHint">Pix ou dinheiro: você pode pagar antes ou depois da corrida, combinando com o parceiro. O Pix vai direto para a chave dele.</p>
 
           <button type="button" class="cta" id="confirmBtn">Confirmar e chamar parceiro</button>
           <p class="err" id="askErr"></p>
@@ -393,7 +416,9 @@ var QUICK = [
 var VEHICLES = {
   bicicleta:{nome:"Bicicleta", icone:"🚲"},
   moto:{nome:"Moto", icone:"🏍️"},
-  carro:{nome:"Carro", icone:"🚗"}
+  carro:{nome:"Carro", icone:"🚗"},
+  van:{nome:"Van (frete)", icone:"🚐"},
+  caminhao:{nome:"Caminhão (frete)", icone:"🚚"}
 };
 var DEFAULT_CFG = {
   bikeBase:2.50, bikeKm:1.50, motoBase:2.50, motoKm:1.50,
@@ -486,10 +511,10 @@ function loadSettings(){
   }).catch(function(){ /* mantém os valores decididos como reserva visual */ });
 }
 function vehicleKey(apiType){
-  return apiType==="bicycle" ? "bicicleta" : apiType==="car" ? "carro" : "moto";
+  return apiType==="bicycle" ? "bicicleta" : apiType==="car" ? "carro" : apiType==="van" ? "van" : apiType==="truck" ? "caminhao" : "moto";
 }
 function vehicleApi(key){
-  return key==="bicicleta" ? "bicycle" : key==="carro" ? "car" : "motorcycle";
+  return key==="bicicleta" ? "bicycle" : key==="carro" ? "car" : key==="van" ? "van" : key==="caminhao" ? "truck" : "motorcycle";
 }
 function routeCoords(req){
   var c=req && req.route && req.route.coordinates;
@@ -509,6 +534,24 @@ function requestAsLocal(req){
   };
 }
 
+var authPhotoData="", profilePhotoData="";
+function readPhotoFile(file){
+  return new Promise(function(resolve,reject){
+    if(!file){ reject(new Error("Escolha uma foto.")); return; }
+    var img=new Image(), url=URL.createObjectURL(file);
+    img.onload=function(){
+      URL.revokeObjectURL(url);
+      var size=320, canvas=document.createElement("canvas");
+      canvas.width=size; canvas.height=size;
+      var ctx=canvas.getContext("2d"), scale=Math.max(size/img.width,size/img.height);
+      var w=img.width*scale, h=img.height*scale;
+      ctx.drawImage(img,(size-w)/2,(size-h)/2,w,h);
+      resolve(canvas.toDataURL("image/jpeg",0.82));
+    };
+    img.onerror=function(){ URL.revokeObjectURL(url); reject(new Error("Não consegui ler essa foto. Tente outra.")); };
+    img.src=url;
+  });
+}
 function toast(msg){
   var t=$("toast"); t.textContent=msg; t.classList.add("show");
   clearTimeout(t._h); t._h=setTimeout(function(){ t.classList.remove("show"); }, 3600);
@@ -531,7 +574,7 @@ function tariff(v){
   return {base:cfg.motoBase, km:cfg.motoKm};
 }
 function priceFor(v, km){ var t=tariff(v); return Math.round((t.base + t.km*km)*100)/100; }
-function vehiclesForMode(){ return mode==="viagem" ? ["moto","carro"] : ["bicicleta","moto","carro"]; }
+function vehiclesForMode(){ return mode==="viagem" ? ["moto","carro"] : ["bicicleta","moto","carro","van","caminhao"]; }
 
 /* ---------- abas ---------- */
 function showTab(name){
@@ -625,10 +668,13 @@ function renderSummary(){
   }
   if(!routeInfo){ box.innerHTML="Calculando a distância pelas ruas…"; return; }
   var t=tariff(vehicle), price=priceFor(vehicle, routeInfo.km);
+  var freight=vehicle==="van"||vehicle==="caminhao";
   box.innerHTML =
-    '<span class="price">'+BRL(price)+'</span> &nbsp;<b>'+VEHICLES[vehicle].nome+'</b><br>'+
+    (freight
+      ? '<span class="price">Preço do motorista</span> &nbsp;<b>'+VEHICLES[vehicle].nome+'</b><br>'
+      : '<span class="price">'+BRL(price)+'</span> &nbsp;<b>'+VEHICLES[vehicle].nome+'</b><br>')+
     routeInfo.km.toFixed(1).replace(".",",")+" km pelas ruas · cerca de "+routeInfo.min+" min<br>"+
-    '<span class="muted">'+BRL(t.base)+" de base + "+BRL(t.km)+"/km"+
+    '<span class="muted">'+(freight ? "O motorista estipula o preço do frete; você vê o valor final quando ele aceitar e pode cancelar se não concordar" : BRL(t.base)+" de base + "+BRL(t.km)+"/km")+
     (routeInfo.estimated?" · distância estimada (sem conexão com o mapa de rotas)":"")+
     " · pagamento no "+(payment==="pix"?"Pix":"dinheiro")+" ao parceiro</span>";
 }
@@ -641,9 +687,10 @@ function renderVehicles(){
   box.className="vehicles"+(list.length===2?" two":"");
   box.innerHTML=list.map(function(v){
     var t=tariff(v);
+    var freight=v==="van"||v==="caminhao";
     return '<button type="button" class="veh'+(v===vehicle?" on":"")+'" data-veh="'+v+'">'+
       '<span class="ic">'+VEHICLES[v].icone+'</span><b>'+VEHICLES[v].nome+'</b>'+
-      "<small>"+BRL(t.base)+" + "+BRL(t.km)+"/km</small></button>";
+      "<small>"+(freight ? "preço do motorista" : BRL(t.base)+" + "+BRL(t.km)+"/km")+"</small></button>";
   }).join("");
   box.querySelectorAll("[data-veh]").forEach(function(b){
     b.addEventListener("click", function(){ vehicle=b.dataset.veh; renderVehicles(); renderSummary(); });
@@ -858,27 +905,103 @@ function renderActive(){
   var box=$("activeCard"), r=activeCustomerRequest();
   if(!r){
     var last=user && user.role==="customer" ? myRequests[0] : null;
+    var refundOpen=last && (["pending","driver_marked_returned"].indexOf(last.refundStatus)>=0 || ["pending","customer_marked_paid"].indexOf(last.chargeStatus)>=0);
     if(last && ["completed","cancelled","expired"].indexOf(last.status)>=0 &&
-       Date.now()-last.updatedAt < 10*60*1000){
+       (Date.now()-last.updatedAt < 10*60*1000 || refundOpen)){
+      var refundHtml="";
+      if(last.refundStatus==="pending"){
+        refundHtml='<div class="summary"><b>Devolução pendente:</b> o parceiro precisa devolver '+BRL(last.priceCents/100)+' que você pagou.'+
+          (last.paymentMethod==="pix"
+            ? (last.refundPixKey
+              ? '<br>Sua chave Pix para devolução já foi enviada a ele: '+esc(last.refundPixKey)
+              : '<br>Informe sua chave Pix para ele devolver o valor.'+
+                '<button type="button" class="btn primary wide" id="refundKeyBtn" style="margin-top:8px">Informar minha chave Pix</button>')
+            : '<br>Combine a devolução em dinheiro com ele pelo telefone/WhatsApp.')+
+          '</div>';
+      } else if(last.refundStatus==="driver_marked_returned"){
+        refundHtml='<div class="summary"><b>O parceiro marcou a devolução como feita.</b><br>Confira se os '+BRL(last.priceCents/100)+' voltaram para você e confirme.'+
+          '<button type="button" class="btn ok wide" id="refundConfirmBtn" style="margin-top:8px">Recebi a devolução</button></div>';
+      } else if(last.refundStatus==="confirmed"){
+        refundHtml='<div class="summary"><b>Devolução confirmada. ✅</b></div>';
+      }
+      if(last.chargeStatus==="pending"){
+        refundHtml+='<div class="summary"><b>Pendência com o parceiro:</b> a RODAR está cobrando '+BRL(last.priceCents/100)+' desta '+(last.type==="ride"?"viagem":"entrega")+'.'+
+          (last.partner&&last.partner.pixKey?'<br><b>Chave Pix do parceiro:</b> '+esc(last.partner.pixKey)+
+            '<br><button type="button" class="chipbtn" id="copyChargePix" style="margin-top:8px">Copiar chave Pix</button>':'')+
+          '<button type="button" class="btn ok wide" id="chargePaidBtn" style="margin-top:8px">Já paguei a pendência</button></div>';
+      } else if(last.chargeStatus==="customer_marked_paid"){
+        refundHtml+='<div class="summary"><b>Você marcou a pendência como paga.</b><br>Aguardando o parceiro confirmar o recebimento.</div>';
+      } else if(last.chargeStatus==="confirmed"){
+        refundHtml+='<div class="summary"><b>Pendência quitada e confirmada. ✅</b></div>';
+      }
       box.innerHTML='<div class="call"><p class="statusline">'+esc(statusText(last))+'</p>'+
         '<p class="meta">'+esc(last.origin.address)+' → '+esc(last.destination.address)+' · '+BRL(last.priceCents/100)+'</p>'+
+        refundHtml+
         (last.status==="expired" ? '<button type="button" class="btn primary wide" id="againBtn">Pedir de novo</button>' : '')+
-        '</div>';
+        '<p class="err" id="activeErr"></p></div>';
       var again=$("againBtn");
       if(again) again.addEventListener("click",function(){ box.innerHTML=""; window.scrollTo({top:0,behavior:"smooth"}); });
+      var refundKeyBtn=$("refundKeyBtn");
+      if(refundKeyBtn) refundKeyBtn.addEventListener("click",function(){
+        var key=window.prompt("Digite sua chave Pix para o parceiro devolver o valor:");
+        if(!key) return;
+        refundKeyBtn.disabled=true;
+        api("/api/requests/"+encodeURIComponent(last.id)+"/refund-key",{method:"POST",body:{refundPixKey:key.trim()}})
+          .then(function(data){ upsertRequest(data.request); renderActive(); toast(data.message); })
+          .catch(function(e){ $("activeErr").textContent=e.message; refundKeyBtn.disabled=false; });
+      });
+      var refundConfirmBtn=$("refundConfirmBtn");
+      if(refundConfirmBtn) refundConfirmBtn.addEventListener("click",function(){
+        refundConfirmBtn.disabled=true;
+        api("/api/requests/"+encodeURIComponent(last.id)+"/refund-confirm",{method:"POST",body:{}})
+          .then(function(data){ upsertRequest(data.request); renderActive(); toast(data.message); })
+          .catch(function(e){ $("activeErr").textContent=e.message; refundConfirmBtn.disabled=false; });
+      });
+      var copyCharge=$("copyChargePix");
+      if(copyCharge) copyCharge.addEventListener("click",function(){
+        if(navigator.clipboard&&last.partner) navigator.clipboard.writeText(last.partner.pixKey).then(function(){ toast("Chave Pix do parceiro copiada."); });
+      });
+      var chargePaidBtn=$("chargePaidBtn");
+      if(chargePaidBtn) chargePaidBtn.addEventListener("click",function(){
+        if(!window.confirm("Você já pagou "+BRL(last.priceCents/100)+" ao parceiro?")) return;
+        chargePaidBtn.disabled=true;
+        api("/api/requests/"+encodeURIComponent(last.id)+"/charge-paid",{method:"POST",body:{}})
+          .then(function(data){ upsertRequest(data.request); renderActive(); toast(data.message); })
+          .catch(function(e){ $("activeErr").textContent=e.message; chargePaidBtn.disabled=false; });
+      });
     } else box.innerHTML="";
     return;
   }
   var local=requestAsLocal(r);
   var partnerHtml="";
   if(r.partner){
-    partnerHtml='<p class="meta">Parceiro: <b>'+esc(r.partner.name)+'</b>'+
+    partnerHtml=(r.partner.photoData?'<img src="'+r.partner.photoData+'" alt="Foto do parceiro" style="width:72px;height:72px;object-fit:cover;border-radius:50%;float:left;margin-right:10px" />':'')+
+      '<p class="meta">Parceiro: <b>'+esc(r.partner.name)+'</b>'+
       (r.partner.vehicleLabel?' · '+esc(r.partner.vehicleLabel):'')+
       (r.partner.plate?' · placa '+esc(r.partner.plate):'')+
       (r.partner.phone?'<br>Telefone/WhatsApp: '+esc(r.partner.phone):'')+'</p>';
-    if(r.paymentMethod==="pix" && r.partner.pixKey){
-      partnerHtml+='<div class="summary"><b>Chave Pix do parceiro:</b> '+esc(r.partner.pixKey)+
-        '<br><button type="button" class="chipbtn" id="copyPartnerPix" style="margin-top:8px">Copiar chave Pix</button></div>';
+    if(r.paymentMethod==="pix"){
+      if(r.paymentStatus==="confirmed"){
+        partnerHtml+='<div class="summary"><b>Pix confirmado pelo parceiro. ✅</b><br>Você já pagou '+BRL(r.priceCents/100)+' direto para ele. No fim, não pague de novo.</div>';
+      } else if(r.paymentStatus==="customer_marked_paid"){
+        partnerHtml+='<div class="summary"><b>Você marcou o Pix como pago.</b><br>Aguardando o parceiro confirmar o recebimento.</div>';
+      } else if(r.partner.pixKey){
+        partnerHtml+='<div class="summary"><b>Pague o Pix direto para o parceiro, antes ou depois:</b> '+BRL(r.priceCents/100)+
+          '<br><b>Chave Pix do parceiro:</b> '+esc(r.partner.pixKey)+
+          '<br><button type="button" class="chipbtn" id="copyPartnerPix" style="margin-top:8px">Copiar chave Pix</button>'+
+          '<button type="button" class="btn ok wide" id="markPixPaidBtn" style="margin-top:8px">Já paguei no Pix</button>'+
+          '<br><span class="meta">Confira o nome do parceiro no seu banco antes de confirmar. Depois de pagar, toque em Já paguei no Pix.</span></div>';
+      }
+    } else {
+      if(r.paymentStatus==="confirmed"){
+        partnerHtml+='<div class="summary"><b>Dinheiro confirmado pelo parceiro. ✅</b><br>Você já pagou '+BRL(r.priceCents/100)+'. No fim, não pague de novo.</div>';
+      } else if(r.paymentStatus==="customer_marked_paid"){
+        partnerHtml+='<div class="summary"><b>Você marcou o dinheiro como pago.</b><br>Aguardando o parceiro confirmar o recebimento.</div>';
+      } else {
+        partnerHtml+='<div class="summary"><b>Pagamento em dinheiro:</b> '+BRL(r.priceCents/100)+
+          '<br>Você pode pagar ao parceiro antes ou depois da '+(r.type==="ride"?"viagem":"entrega")+', como combinarem.'+
+          '<br><button type="button" class="btn ok wide" id="markPixPaidBtn" style="margin-top:8px">Já paguei em dinheiro</button></div>';
+      }
     }
     if(r.partner.location){
       partnerHtml+='<p class="meta">Localização do parceiro marcada no mapa acima.</p>';
@@ -907,6 +1030,14 @@ function renderActive(){
   if(cp) cp.addEventListener("click",function(){
     if(navigator.clipboard) navigator.clipboard.writeText(r.partner.pixKey).then(function(){ toast("Chave Pix do parceiro copiada."); });
   });
+  var markPaid=$("markPixPaidBtn");
+  if(markPaid) markPaid.addEventListener("click",function(){
+    if(!window.confirm(r.paymentMethod==="pix" ? "Você já enviou "+BRL(r.priceCents/100)+" no Pix do parceiro?" : "Você já entregou "+BRL(r.priceCents/100)+" em dinheiro ao parceiro?")) return;
+    markPaid.disabled=true;
+    api("/api/requests/"+encodeURIComponent(r.id)+"/payment-paid",{method:"POST",body:{}})
+      .then(function(data){ upsertRequest(data.request); renderActive(); toast(data.message||"Parceiro avisado."); })
+      .catch(function(e){ $("activeErr").textContent=e.message; markPaid.disabled=false; });
+  });
   var retry=$("retryBtn");
   if(retry) retry.addEventListener("click",function(){
     retry.disabled=true;
@@ -916,10 +1047,18 @@ function renderActive(){
   });
   var cancel=$("cancelBtn");
   if(cancel) cancel.addEventListener("click",function(){
-    if(!window.confirm("Cancelar este pedido?")) return;
+    var warning=r.paymentStatus==="confirmed"
+      ? "Você já pagou o parceiro. Se cancelar, a RODAR cobra o parceiro para devolver o valor no seu Pix. Cancelar mesmo assim?"
+      : "Cancelar este pedido?";
+    if(!window.confirm(warning)) return;
+    var body={reason:"Cancelado pelo cliente"};
+    if(r.paymentStatus==="confirmed" && r.paymentMethod==="pix"){
+      var key=window.prompt("Digite sua chave Pix para o parceiro devolver o valor:");
+      if(key) body.refundPixKey=key.trim();
+    }
     cancel.disabled=true;
-    api("/api/requests/"+encodeURIComponent(r.id)+"/cancel",{method:"POST",body:{reason:"Cancelado pelo cliente"}})
-      .then(function(data){ upsertRequest(data.request); renderActive(); renderHistory(); drawMainMap(); toast("Pedido cancelado."); })
+    api("/api/requests/"+encodeURIComponent(r.id)+"/cancel",{method:"POST",body:body})
+      .then(function(data){ upsertRequest(data.request); renderActive(); renderHistory(); drawMainMap(); toast(data.message||"Pedido cancelado."); })
       .catch(function(e){ $("activeErr").textContent=e.message; cancel.disabled=false; });
   });
 }
@@ -1022,24 +1161,42 @@ function renderPartner(){
     '<label class="f" for="pVehicle">Veículo</label><select id="pVehicle">'+
       '<option value="motorcycle"'+(prof.vehicleType==="motorcycle"?" selected":"")+'>Moto</option>'+
       '<option value="car"'+(prof.vehicleType==="car"?" selected":"")+'>Carro</option>'+
-      '<option value="bicycle"'+(prof.vehicleType==="bicycle"?" selected":"")+'>Bicicleta (só entregas)</option></select>'+
+      '<option value="bicycle"'+(prof.vehicleType==="bicycle"?" selected":"")+'>Bicicleta (só entregas)</option>'+
+      '<option value="van"'+(prof.vehicleType==="van"?" selected":"")+'>Van (frete)</option>'+
+      '<option value="truck"'+(prof.vehicleType==="truck"?" selected":"")+'>Caminhão (frete)</option></select>'+
     '<label class="f" for="pVehicleLabel">Modelo do veículo</label>'+
     '<input type="text" id="pVehicleLabel" value="'+esc(prof.vehicleLabel||"")+'" placeholder="Ex.: Honda Biz vermelha" />'+
-    '<label class="f" for="pPlate">Placa (moto ou carro)</label>'+
+    '<label class="f" for="pPlate">Placa (moto, carro, van ou caminhão)</label>'+
     '<input type="text" id="pPlate" value="'+esc(prof.plate||"")+'" placeholder="ABC1D23" style="text-transform:uppercase" />'+
-    '<label class="f" for="pPixKey">Sua chave Pix para receber do cliente</label>'+
+    '<label class="f" for="pPixKey">Sua chave Pix para receber o pagamento do cliente</label>'+
     '<input type="text" id="pPixKey" value="'+esc(prof.pixKey||"")+'" placeholder="Chave Pix do parceiro" autocomplete="off" />'+
+    '<h3>Meu preço do frete (van ou caminhão)</h3>'+
+    '<p class="note">Só para van e caminhão: você estipula o preço. O cliente vê o valor final quando você aceitar.</p>'+
+    '<label class="f" for="pFreightBase">Valor base do frete (R$)</label>'+
+    '<input type="number" id="pFreightBase" step="1" min="0" inputmode="decimal" value="'+(prof.freightBaseCents!=null?prof.freightBaseCents/100:"")+'" placeholder="Ex.: 80" />'+
+    '<label class="f" for="pFreightKm">Valor por km do frete (R$)</label>'+
+    '<input type="number" id="pFreightKm" step="0.10" min="0" inputmode="decimal" value="'+(prof.freightPerKmCents!=null?prof.freightPerKmCents/100:"")+'" placeholder="Ex.: 4,50" />'+
+    '<h3>Minha foto (obrigatória)</h3>'+
+    (prof.photoData?'<img src="'+prof.photoData+'" alt="Sua foto" style="width:96px;height:96px;object-fit:cover;border-radius:50%" />':'<p class="note"><b>Foto obrigatória:</b> envie uma foto sua para ficar online, em qualquer categoria.</p>')+
+    '<label class="f" for="pPhoto">Trocar foto do parceiro</label>'+
+    '<input type="file" id="pPhoto" accept="image/*" />'+
+    '<img id="pPhotoPreview" alt="Nova foto" hidden style="width:96px;height:96px;object-fit:cover;border-radius:50%;margin-top:8px" />'+
     '<h3>Minha documentação</h3>'+
     (prof.documentsComplete
       ? '<p class="note">Documentação completa. Só o dono da RODAR vê estes dados.</p>'
-      : '<p class="note"><b>Complete sua documentação para ficar online:</b> CNH (moto ou carro), CPF, identidade e local de residência. Só o dono da RODAR vê estes dados.</p>')+
-    '<label class="f" for="pCnh">CNH (número, só para moto ou carro)</label>'+
+      : '<p class="note"><b>Complete sua documentação para ficar online:</b> CNH com categoria compatível, CPF, identidade (RG) e comprovante de residência. Só o dono da RODAR vê estes dados.</p>')+
+    '<label class="f" for="pCnh">CNH (número; obrigatória para moto, carro, van e caminhão)</label>'+
     '<input type="text" id="pCnh" inputmode="numeric" maxlength="14" value="'+esc(prof.cnh||"")+'" placeholder="11 números da CNH" autocomplete="off" />'+
+    '<label class="f" for="pCnhCategory">Categoria da CNH</label><select id="pCnhCategory">'+
+      ["","A","B","C","D","E","AB","AC","AD","AE"].map(function(cat){
+        return '<option value="'+cat+'"'+((prof.cnhCategory||"")===cat?" selected":"")+'>'+(cat||"Escolha a categoria")+'</option>';
+      }).join("")+'</select>'+
+    '<p class="note">Van exige CNH B, C, D ou E. Caminhão exige CNH C, D ou E.</p>'+
     '<label class="f" for="pCpf">CPF</label>'+
     '<input type="text" id="pCpf" inputmode="numeric" maxlength="14" value="'+esc(prof.cpf||"")+'" placeholder="000.000.000-00" autocomplete="off" />'+
     '<label class="f" for="pIdentityDoc">Identidade (RG)</label>'+
     '<input type="text" id="pIdentityDoc" maxlength="25" value="'+esc(prof.identityDoc||"")+'" placeholder="Número da identidade" autocomplete="off" />'+
-    '<label class="f" for="pResidence">Local de residência</label>'+
+    '<label class="f" for="pResidence">Comprovante de residência (rua, número, bairro e cidade)</label>'+
     '<input type="text" id="pResidence" maxlength="240" value="'+esc(prof.residenceAddress||"")+'" placeholder="Rua, número, bairro e cidade" autocomplete="street-address" />'+
     '<button type="button" class="btn primary wide" id="pSaveProfileBtn">Salvar veículo, Pix e documentação</button>'+
     '<p class="err" id="pProfileErr"></p>';
@@ -1058,6 +1215,15 @@ function renderPartner(){
       window.prompt("Copie a chave Pix do dono:",key);
     }
   });
+  profilePhotoData="";
+  $("pPhoto").addEventListener("change",function(){
+    var file=this.files&&this.files[0];
+    readPhotoFile(file).then(function(data){
+      profilePhotoData=data;
+      var preview=$("pPhotoPreview"); preview.src=data; preview.hidden=false;
+      partnerFormDirty=true;
+    }).catch(function(e){ $("pProfileErr").textContent=e.message; });
+  });
   $("pSaveProfileBtn").addEventListener("click",function(){
     var btn=$("pSaveProfileBtn"); btn.disabled=true;
     api("/api/partner/profile",{method:"PUT",body:{
@@ -1066,9 +1232,13 @@ function renderPartner(){
       plate:$("pPlate").value.trim().toUpperCase(),
       pixKey:$("pPixKey").value.trim(),
       cnh:$("pCnh").value.trim(),
+      cnhCategory:$("pCnhCategory").value,
+      freightBaseCents:Math.round((parseFloat(String($("pFreightBase").value).replace(",","."))||0)*100),
+      freightPerKmCents:Math.round((parseFloat(String($("pFreightKm").value).replace(",","."))||0)*100),
       cpf:$("pCpf").value.trim(),
       identityDoc:$("pIdentityDoc").value.trim(),
-      residenceAddress:$("pResidence").value.trim()
+      residenceAddress:$("pResidence").value.trim(),
+      photoData:profilePhotoData||undefined
     }}).then(function(data){
       user.partner=data.partner;
       partnerFormDirty=false;
@@ -1098,6 +1268,10 @@ function goOnline(){
   }
   if(!prof.documentsComplete){
     if(err) err.textContent="Complete sua documentação abaixo (CNH, CPF, identidade e local de residência), salve e só depois fique online.";
+    return;
+  }
+  if(!prof.pixKey){
+    if(err) err.textContent="Cadastre sua chave Pix abaixo e salve. É nela que o cliente paga o Pix direto para você.";
     return;
   }
   if(!navigator.geolocation){
@@ -1275,20 +1449,83 @@ function renderCalls(){
     $("partnerMapWrap").hidden=true;
     return;
   }
+  var refundReq=myRequests.filter(function(r){
+    return ["pending","driver_marked_returned"].indexOf(r.refundStatus)>=0;
+  })[0];
+  if(refundReq && !activePartnerRequest()){
+    stopOfferAlert();
+    var refundHtml='<div class="call"><p class="statusline">Devolução de cancelamento</p>'+
+      '<p class="meta">Cliente: <b>'+esc(refundReq.customer?refundReq.customer.name:"")+'</b>'+
+      (refundReq.customer&&refundReq.customer.phone?" · "+esc(refundReq.customer.phone):"")+'</p>'+
+      '<div class="summary"><b>A RODAR está cobrando a devolução.</b><br>Devolva '+BRL(refundReq.priceCents/100)+' ao cliente, que cancelou depois de pagar.';
+    if(refundReq.refundStatus==="driver_marked_returned"){
+      refundHtml+='<br>Você já marcou a devolução como feita. Aguardando o cliente confirmar o recebimento.</div>';
+    } else if(refundReq.paymentMethod==="pix"){
+      refundHtml+=refundReq.refundPixKey
+        ? '<br><b>Chave Pix do cliente:</b> '+esc(refundReq.refundPixKey)+
+          '<br><button type="button" class="chipbtn" id="copyRefundPix" style="margin-top:8px">Copiar chave Pix do cliente</button></div>'+
+          '<button type="button" class="btn ok wide" id="refundReturnedBtn">Já devolvi o Pix</button>'
+        : '<br>Aguardando o cliente informar a chave Pix para a devolução.</div>';
+    } else {
+      refundHtml+='<br>Combine a devolução em dinheiro com o cliente.</div>'+
+        '<button type="button" class="btn ok wide" id="refundReturnedBtn">Já devolvi o dinheiro</button>';
+    }
+    refundHtml+='<p class="err" id="callErr"></p></div>';
+    box.innerHTML=refundHtml;
+    $("partnerMapWrap").hidden=true;
+    var copyRefund=$("copyRefundPix");
+    if(copyRefund) copyRefund.addEventListener("click",function(){
+      if(navigator.clipboard) navigator.clipboard.writeText(refundReq.refundPixKey).then(function(){ toast("Chave Pix do cliente copiada."); });
+    });
+    var refundReturnedBtn=$("refundReturnedBtn");
+    if(refundReturnedBtn) refundReturnedBtn.addEventListener("click",function(){
+      if(!window.confirm("Você já devolveu "+BRL(refundReq.priceCents/100)+" ao cliente?")) return;
+      refundReturnedBtn.disabled=true;
+      api("/api/requests/"+encodeURIComponent(refundReq.id)+"/refund-returned",{method:"POST",body:{}})
+        .then(function(data){ upsertRequest(data.request); renderCalls(); toast(data.message); })
+        .catch(function(e){ $("callErr").textContent=e.message; refundReturnedBtn.disabled=false; });
+    });
+    return;
+  }
   var active=activePartnerRequest();
   if(active){
     stopOfferAlert();
     var inicio=active.type==="ride"?"embarque":"coleta";
     var fim=active.type==="ride"?"destino":"entrega";
     var html='<div class="call">'+requestCardHead(active)+
+      (active.customer&&active.customer.photoData?'<img src="'+active.customer.photoData+'" alt="Foto do cliente" style="width:72px;height:72px;object-fit:cover;border-radius:50%;float:left;margin-right:10px" />':'')+
       '<p class="meta">Cliente: <b>'+esc(active.customer?active.customer.name:"")+"</b>"+
       (active.customer&&active.customer.phone?" · "+esc(active.customer.phone):"")+"</p>"+
       '<p class="statusline">'+esc(statusText(active))+"</p>"+
       '<button type="button" class="btn wide" data-pact="route">Ver trajeto no mapa</button>';
+    var pixPending=active.paymentMethod==="pix" && active.paymentStatus!=="confirmed";
+    if(active.paymentMethod==="pix"){
+      if(active.paymentStatus==="confirmed"){
+        html+='<div class="summary"><b>Pix recebido e confirmado. ✅</b><br>'+BRL(active.priceCents/100)+' já é seu. No fim, não cobre de novo.</div>';
+      } else if(active.paymentStatus==="customer_marked_paid"){
+        html+='<div class="summary"><b>O cliente marcou o Pix como pago.</b><br>Confira '+BRL(active.priceCents/100)+' na sua conta e confirme o recebimento.</div>'+
+          '<button type="button" class="btn ok wide" data-pact="confirmPix">Confirmar recebimento do Pix</button>';
+      } else {
+        html+='<div class="summary"><b>Pagamento em Pix:</b> '+BRL(active.priceCents/100)+
+          '<br>Ele paga direto na sua chave Pix, antes ou depois, como combinarem. Isso não trava a saída.</div>'+
+          '<button type="button" class="btn ok wide" data-pact="confirmPix">Já recebi: confirmar Pix</button>';
+      }
+    } else {
+      if(active.paymentStatus==="confirmed"){
+        html+='<div class="summary"><b>Dinheiro recebido e confirmado. ✅</b><br>'+BRL(active.priceCents/100)+' já é seu. No fim, não cobre de novo.</div>';
+      } else if(active.paymentStatus==="customer_marked_paid"){
+        html+='<div class="summary"><b>O cliente marcou o dinheiro como pago.</b><br>Confira os '+BRL(active.priceCents/100)+' e confirme o recebimento.</div>'+
+          '<button type="button" class="btn ok wide" data-pact="confirmPix">Confirmar recebimento em dinheiro</button>';
+      } else {
+        html+='<div class="summary"><b>Pagamento em dinheiro:</b> '+BRL(active.priceCents/100)+
+          '<br>Você pode receber antes ou depois da '+(active.type==="ride"?"viagem":"entrega")+', como combinarem. Isso não trava a saída.</div>'+
+          '<button type="button" class="btn ok wide" data-pact="confirmPix">Já recebi em dinheiro</button>';
+      }
+    }
     if(active.status==="accepted"){
       html+='<button type="button" class="btn primary wide" data-pact="enroute">Estou a caminho do '+inicio+"</button>"+
-        '<button type="button" class="btn ok wide" data-pact="arrived">Cheguei ao '+inicio+"</button>"+
-        '<button type="button" class="btn danger wide" data-pact="cancel">Cancelar e passar para outro parceiro</button>';
+        '<button type="button" class="btn ok wide" data-pact="arrived">Cheguei ao '+inicio+"</button>";
+      html+='<button type="button" class="btn danger wide" data-pact="cancel">Cancelar e passar para outro parceiro</button>';
     } else if(active.status==="en_route_pickup"){
       html+='<button type="button" class="btn ok wide" data-pact="arrived">Cheguei ao '+inicio+"</button>"+
         '<button type="button" class="btn danger wide" data-pact="cancel">Cancelar e passar para outro parceiro</button>';
@@ -1336,7 +1573,9 @@ function renderCalls(){
             currentOffer=null;
             if(act==="accept" && data.request){
               upsertRequest(data.request);
-              toast("Chamado aceito! Vá até o ponto A.");
+              toast(data.request.paymentMethod==="pix"
+                ? "Chamado aceito! Combine o pagamento com o cliente."
+                : "Chamado aceito! Vá até o ponto A.");
             } else {
               toast("Chamado recusado. Ele some para você e o servidor procura outro parceiro.");
             }
@@ -1347,6 +1586,47 @@ function renderCalls(){
             refreshPartnerData();
           });
       });
+    });
+    return;
+  }
+  var chargeReq=myRequests.filter(function(r){
+    return ["pending","customer_marked_paid"].indexOf(r.chargeStatus)>=0 ||
+      (r.status==="completed" && r.paymentStatus!=="confirmed" && r.chargeStatus==="none" &&
+       Date.now()-r.updatedAt < 24*60*60*1000);
+  })[0];
+  if(chargeReq){
+    stopOfferAlert();
+    var chargeHtml='<div class="call"><p class="statusline">Pendência do cliente</p>'+
+      '<p class="meta">Cliente: <b>'+esc(chargeReq.customer?chargeReq.customer.name:"")+'</b>'+
+      (chargeReq.customer&&chargeReq.customer.phone?" · "+esc(chargeReq.customer.phone):"")+'</p>';
+    if(chargeReq.chargeStatus==="none"){
+      chargeHtml+='<div class="summary">Esta '+(chargeReq.type==="ride"?"viagem":"entrega")+' terminou sem pagamento confirmado: <b>'+BRL(chargeReq.priceCents/100)+'</b>.<br>Se o cliente ficou devendo, a RODAR cobra ele para você.</div>'+
+        '<button type="button" class="btn primary wide" id="chargeCreateBtn">Cliente ficou devendo: cobrar</button>';
+    } else if(chargeReq.chargeStatus==="pending"){
+      chargeHtml+='<div class="summary"><b>A RODAR está cobrando o cliente:</b> '+BRL(chargeReq.priceCents/100)+'.<br>Quando ele pagar, confirme o recebimento aqui.</div>'+
+        '<button type="button" class="btn ok wide" id="chargeConfirmBtn">Já recebi: confirmar</button>';
+    } else {
+      chargeHtml+='<div class="summary"><b>O cliente marcou a pendência como paga.</b><br>Confira os '+BRL(chargeReq.priceCents/100)+' e confirme o recebimento.</div>'+
+        '<button type="button" class="btn ok wide" id="chargeConfirmBtn">Confirmar recebimento</button>';
+    }
+    chargeHtml+='<p class="err" id="callErr"></p></div>';
+    box.innerHTML=chargeHtml;
+    $("partnerMapWrap").hidden=true;
+    var chargeCreateBtn=$("chargeCreateBtn");
+    if(chargeCreateBtn) chargeCreateBtn.addEventListener("click",function(){
+      if(!window.confirm("O cliente ficou devendo "+BRL(chargeReq.priceCents/100)+"? A RODAR vai cobrar ele.")) return;
+      chargeCreateBtn.disabled=true;
+      api("/api/requests/"+encodeURIComponent(chargeReq.id)+"/charge-create",{method:"POST",body:{}})
+        .then(function(data){ upsertRequest(data.request); renderCalls(); toast(data.message); })
+        .catch(function(e){ $("callErr").textContent=e.message; chargeCreateBtn.disabled=false; });
+    });
+    var chargeConfirmBtn=$("chargeConfirmBtn");
+    if(chargeConfirmBtn) chargeConfirmBtn.addEventListener("click",function(){
+      if(!window.confirm("Você recebeu "+BRL(chargeReq.priceCents/100)+" do cliente?")) return;
+      chargeConfirmBtn.disabled=true;
+      api("/api/requests/"+encodeURIComponent(chargeReq.id)+"/charge-confirm",{method:"POST",body:{}})
+        .then(function(data){ upsertRequest(data.request); renderCalls(); toast(data.message); })
+        .catch(function(e){ $("callErr").textContent=e.message; chargeConfirmBtn.disabled=false; });
     });
     return;
   }
@@ -1364,11 +1644,15 @@ function renderCalls(){
 function partnerAction(req,act,btn){
   if(act==="route"){ drawPartnerMap(req); $("partnerMapWrap").scrollIntoView({behavior:"smooth",block:"center"}); return; }
   var path=null, body={};
+  if(act==="confirmPix"){
+    if(!window.confirm(req.paymentMethod==="pix" ? "Você conferiu e recebeu "+BRL(req.priceCents/100)+" no seu Pix?" : "Você recebeu "+BRL(req.priceCents/100)+" em dinheiro do cliente?")) return;
+    path="/payment-confirm";
+  }
   if(act==="enroute"){ path="/status"; body={status:"en_route_pickup"}; }
   if(act==="arrived"){ path="/status"; body={status:"arrived"}; }
   if(act==="finish"){ path="/status"; body={status:"completed"}; }
   if(act==="cancel"){
-    if(!window.confirm("Cancelar este chamado? O servidor vai procurar outro parceiro para o cliente.")) return;
+    if(!window.confirm(req.paymentStatus==="confirmed" ? "Cancelar este chamado? Como o cliente já pagou, o pedido termina." : "Cancelar este chamado? O servidor vai procurar outro parceiro para o cliente.")) return;
     path="/cancel"; body={reason:"Cancelado pelo parceiro"};
   }
   if(act==="start"){
@@ -1383,10 +1667,17 @@ function partnerAction(req,act,btn){
     .then(function(data){
       if(data.request) upsertRequest(data.request);
       if(act==="cancel"){
-        myRequests=myRequests.filter(function(r){ return r.id!==req.id; });
-        toast("Você saiu do chamado e o servidor já procura outro parceiro.");
+        if(data.request && data.request.refundStatus==="pending"){
+          toast(data.message||"Chamado cancelado. Devolva o valor ao cliente.");
+        } else {
+          myRequests=myRequests.filter(function(r){ return r.id!==req.id; });
+          toast("Você saiu do chamado e o servidor já procura outro parceiro.");
+        }
       }
-      if(act==="finish") toast("Concluído! Receba "+BRL(req.priceCents/100)+" no "+(req.paymentMethod==="pix"?"Pix":"dinheiro")+". 🎉");
+      if(act==="confirmPix") toast(req.paymentMethod==="pix" ? "Pix confirmado. Agora você pode sair. ✅" : "Recebimento em dinheiro confirmado. ✅");
+      if(act==="finish") toast(req.paymentStatus==="confirmed"
+        ? "Concluído! O pagamento já foi confirmado. 🎉"
+        : "Concluído! Receba "+BRL(req.priceCents/100)+" em dinheiro. 🎉");
       if(act==="start") toast(req.type==="ride"?"Boa viagem! 🚗":"Coleta confirmada! 📦");
       renderCalls(); renderHistory(); refreshPartnerData();
     }).catch(function(e){
@@ -1456,16 +1747,18 @@ function renderOwner(){
     api("/api/owner/settings"),
     api("/api/owner/partners"),
     api("/api/owner/dashboard"),
-    api("/api/owner/users")
+    api("/api/owner/users"),
+    api("/api/owner/requests")
   ]).then(function(results){
-    ownerData={settings:results[0].settings,partners:results[1].partners||[],dashboard:results[2].dashboard||{},users:results[3].users||[]};
+    ownerData={settings:results[0].settings,partners:results[1].partners||[],dashboard:results[2].dashboard||{},users:results[3].users||[],requests:results[4].requests||[]};
     applySettings(ownerData.settings);
     var st=ownerData.settings, t=st.tariffs, d=ownerData.dashboard;
     var html=
       '<p class="sub">Clientes: <b>'+(d.customers||0)+'</b> · Parceiros: <b>'+(d.partners||0)+
       '</b> · Parceiros online agora: <b>'+(d.partners_online||0)+
       '</b> · Chamados ativos: <b>'+(d.active_requests||0)+
-      '</b> · Concluídos: <b>'+(d.completed_requests||0)+'</b></p>'+
+      '</b> · Concluídos: <b>'+(d.completed_requests||0)+
+      '</b> · Devoluções pendentes: <b>'+(d.pending_refunds||0)+'</b> · Cobranças a clientes: <b>'+(d.pending_charges||0)+'</b></p>'+
       '<h3>Tarifa da bicicleta</h3><div class="cfggrid">'+
       '<div><label class="f" for="cfgBikeBase">Base (R$)</label><input type="number" id="cfgBikeBase" step="0.10" min="0" inputmode="decimal" value="'+(t.bicycle.baseCents/100)+'"></div>'+
       '<div><label class="f" for="cfgBikeKm">Por km (R$)</label><input type="number" id="cfgBikeKm" step="0.10" min="0" inputmode="decimal" value="'+(t.bicycle.perKmCents/100)+'"></div></div>'+
@@ -1495,14 +1788,17 @@ function renderOwner(){
       var state=sub.status==="trial" ? "Nos dias grátis até "+fmtDate(sub.endsAt)
         : sub.status==="active" ? "Mensalidade em dia até "+fmtDate(sub.endsAt)
         : "Bloqueado"+(sub.endsAt?" desde "+fmtDate(sub.endsAt):"");
-      return '<div class="owner-partner"><div class="top"><div><b>'+esc(partner.name)+'</b>'+
+      return '<div class="owner-partner"><div class="top"><div>'+
+        (partner.photoData?'<img src="'+partner.photoData+'" alt="Foto do parceiro" style="width:56px;height:56px;object-fit:cover;border-radius:50%;float:left;margin-right:10px" />':'')+
+        '<b>'+esc(partner.name)+'</b>'+
         '<div class="meta">'+esc(partner.email||"")+(partner.phone?" · "+esc(partner.phone):"")+
         '<br>'+VEHICLES[vehicleKey(partner.vehicleType)].nome+
         (partner.vehicleLabel?" · "+esc(partner.vehicleLabel):"")+
         (partner.plate?" · placa "+esc(partner.plate):"")+
         (partner.city?" · "+esc(partner.city):"")+
         '<br><b>Documentação:</b> '+(partner.documentsComplete?"completa":"incompleta")+
-        (partner.cnh?'<br>CNH: '+esc(partner.cnh):"")+
+        (partner.cnh?'<br>CNH: '+esc(partner.cnh)+(partner.cnhCategory?' · categoria '+esc(partner.cnhCategory):''):"")+
+        (partner.freightPerKmCents!=null?'<br>Preço do frete dele: '+BRL((partner.freightBaseCents||0)/100)+' de base + '+BRL(partner.freightPerKmCents/100)+'/km':"")+
         (partner.cpf?'<br>CPF: '+esc(partner.cpf):"")+
         (partner.identityDoc?'<br>Identidade: '+esc(partner.identityDoc):"")+
         (partner.residenceAddress?'<br>Residência: '+esc(partner.residenceAddress):"")+
@@ -1510,6 +1806,35 @@ function renderOwner(){
         '<span class="tag">'+(sub.eligible?"Liberado":"Bloqueado")+'</span></div>'+
         '<button type="button" class="btn ok wide" data-activate="'+esc(partner.id)+'">Conferi o Pix: liberar 30 dias</button></div>';
     }).join("");
+    var openRefunds=ownerData.requests.filter(function(item){
+      return ["pending","driver_marked_returned"].indexOf(item.refundStatus)>=0;
+    });
+    if(openRefunds.length){
+      html+='<h3>Devoluções pendentes</h3>'+
+        '<p class="sub">Passageiro cancelou depois de pagar e a RODAR está cobrando o parceiro para devolver no Pix do cliente. Se o cliente sumiu e você conferiu a devolução por fora, feche aqui.</p>';
+      html+=openRefunds.map(function(item){
+        return '<div class="owner-partner"><div class="top"><div><b>'+BRL(item.priceCents/100)+'</b>'+
+          '<div class="meta">Parceiro: '+esc(item.partner?item.partner.name:"")+
+          '<br>Cliente: '+esc(item.customer?item.customer.name:"")+
+          '<br>'+(item.refundStatus==="pending"?"Ainda não devolveu":"Marcou devolvido, aguardando o cliente confirmar")+
+          '</div></div></div>'+
+          '<button type="button" class="btn wide" data-refund-release="'+esc(item.id)+'">Conferi por fora: fechar devolução</button></div>';
+      }).join("");
+    }
+    var openCharges=ownerData.requests.filter(function(item){
+      return ["pending","customer_marked_paid"].indexOf(item.chargeStatus)>=0;
+    });
+    if(openCharges.length){
+      html+='<h3>Cobranças a clientes pendentes</h3>'+
+        '<p class="sub">Cliente ficou devendo ao parceiro e a RODAR está cobrando ele.</p>';
+      html+=openCharges.map(function(item){
+        return '<div class="owner-partner"><div class="top"><div><b>'+BRL(item.priceCents/100)+'</b>'+
+          '<div class="meta">Cliente: '+esc(item.customer?item.customer.name:"")+
+          '<br>Parceiro: '+esc(item.partner?item.partner.name:"")+
+          '<br>'+(item.chargeStatus==="pending"?"Cliente ainda não pagou":"Cliente marcou pago, aguardando o parceiro confirmar")+
+          '</div></div></div></div>';
+      }).join("");
+    }
     html+='<h3>Usuários e recuperação de senha</h3>'+
       '<p class="sub">Se um passageiro ou parceiro esquecer a senha e perder o código de recuperação, gere uma senha temporária aqui e envie para a pessoa pelo WhatsApp. A senha antiga para de valer na hora.</p>';
     html+=ownerData.users.filter(function(item){ return item.id!==user.id; }).map(function(item){
@@ -1557,6 +1882,15 @@ function renderOwner(){
         });
       });
     });
+    panel.querySelectorAll("[data-refund-release]").forEach(function(btn){
+      btn.addEventListener("click",function(){
+        if(!window.confirm("Você conferiu a devolução por fora e quer fechar esta devolução?")) return;
+        btn.disabled=true;
+        api("/api/owner/requests/"+encodeURIComponent(btn.dataset.refundRelease)+"/refund-release",{method:"POST",body:{}})
+          .then(function(){ toast("Devolução fechada. ✅"); renderOwner(); })
+          .catch(function(e){ $("ownerErr").textContent=e.message; btn.disabled=false; });
+      });
+    });
     panel.querySelectorAll("[data-reset-user]").forEach(function(btn){
       btn.addEventListener("click",function(){
         if(!window.confirm("Gerar uma senha temporária para "+btn.dataset.resetName+"? A senha atual dessa pessoa para de valer.")) return;
@@ -1595,12 +1929,28 @@ function renderAccount(){
     $("accountLoginBtn").addEventListener("click",function(){ openAuth("login","customer"); });
     $("accountRegisterBtn").addEventListener("click",function(){ openAuth("register","customer"); });
   } else {
-    box.innerHTML='<div class="account-row"><div class="who">Olá, <b>'+esc(user.name)+'</b> · '+roleLabel(user.role)+
+    box.innerHTML='<div class="account-row"><div class="who">'+
+      ((user.photoData||(user.partner&&user.partner.photoData))?'<img src="'+(user.photoData||user.partner.photoData)+'" alt="Sua foto" style="width:56px;height:56px;object-fit:cover;border-radius:50%;float:left;margin-right:10px" />':'')+
+      'Olá, <b>'+esc(user.name)+'</b> · '+roleLabel(user.role)+
       '<br><span class="meta">'+esc(user.email)+'</span></div>'+
       '<div class="account-actions"><button type="button" class="btn" id="accountChangePasswordBtn">Trocar senha</button>'+
       '<button type="button" class="btn" id="accountRecoveryBtn">Código de recuperação</button>'+
-      '<button type="button" class="btn" id="accountLogoutBtn">Sair</button></div></div>';
+      '<button type="button" class="btn" id="accountLogoutBtn">Sair</button></div></div>'+
+      (user.role==="customer"
+        ? '<div style="margin-top:10px">'+(user.photoData?'':'<p class="note"><b>Foto obrigatória:</b> adicione sua foto para pedir corrida ou entrega.</p>')+
+          '<label class="f" for="accountPhoto">'+(user.photoData?'Trocar minha foto':'Adicionar minha foto (obrigatória)')+'</label>'+
+          '<input type="file" id="accountPhoto" accept="image/*" /></div>'
+        : '');
     $("accountLogoutBtn").addEventListener("click",function(){ logout(false); });
+    var accountPhoto=$("accountPhoto");
+    if(accountPhoto) accountPhoto.addEventListener("change",function(){
+      var file=this.files&&this.files[0];
+      readPhotoFile(file).then(function(data){
+        return api("/api/auth/photo",{method:"PUT",body:{photoData:data}});
+      }).then(function(data){
+        user=data.user; renderAccount(); toast("Foto salva. ✅");
+      }).catch(function(e){ toast(e.message); });
+    });
     $("accountChangePasswordBtn").addEventListener("click",function(){
       var current=window.prompt("Digite sua senha atual:");
       if(!current) return;
@@ -1669,6 +2019,13 @@ function showRecoveryCode(code){
   if(!code) return;
   window.prompt("Guarde seu código de recuperação fora do celular. Ele serve para trocar a senha se você esquecer. Toque e segure para copiar:",code);
 }
+$("authPhoto").addEventListener("change",function(){
+  var file=this.files&&this.files[0];
+  readPhotoFile(file).then(function(data){
+    authPhotoData=data;
+    var preview=$("authPhotoPreview"); preview.src=data; preview.hidden=false;
+  }).catch(function(e){ $("authErr").textContent=e.message; });
+});
 $("authForgotBtn").addEventListener("click",function(){ setAuthMode("reset"); $("authEmail").focus({preventScroll:true}); });
 $("authLoginMode").addEventListener("click",function(){ setAuthMode("login"); });
 $("authRegisterMode").addEventListener("click",function(){ setAuthMode("register"); });
@@ -1696,12 +2053,17 @@ $("authSubmit").addEventListener("click",function(){
       role:authRole, password:password
     };
     if(!body.name || !body.phone){ err.textContent="Preencha nome e telefone."; return; }
+    if(!authPhotoData){ err.textContent="Foto obrigatória: escolha uma foto sua para concluir o cadastro."; return; }
+    body.photoData=authPhotoData;
     if(authRole==="partner"){
       body.vehicleType=$("authVehicleType").value;
       body.vehicleLabel=$("authVehicleLabel").value.trim();
       body.plate=$("authPlate").value.trim().toUpperCase();
       body.pixKey=$("authPixKey").value.trim();
       body.cnh=$("authCnh").value.trim();
+      body.cnhCategory=$("authCnhCategory").value;
+      body.freightBaseCents=Math.round((parseFloat(String($("authFreightBase").value).replace(",","."))||0)*100);
+      body.freightPerKmCents=Math.round((parseFloat(String($("authFreightKm").value).replace(",","."))||0)*100);
       body.cpf=$("authCpf").value.trim();
       body.identityDoc=$("authIdentityDoc").value.trim();
       body.residenceAddress=$("authResidence").value.trim();
